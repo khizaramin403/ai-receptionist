@@ -1,12 +1,18 @@
+import logging
 from typing import Annotated
+from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException
+from openai import OpenAIError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ai import get_reply
 from database import Base, engine, get_db
-from models import Business, Lead
-from schemas import BusinessCreate, BusinessRead, LeadCreate, LeadRead, LeadUpdate
+from models import Business, Lead, Message
+from schemas import (
+    BusinessCreate, BusinessRead, ChatReply, ChatRequest, LeadCreate, LeadRead, LeadUpdate,
+)
 
 Base.metadata.create_all(engine)   # creates the tables if they don't exist
 
@@ -46,3 +52,36 @@ def update_lead(lead_id: int, data: LeadUpdate, db: DB):
     lead.status = data.status
     db.commit()
     return lead
+
+
+@app.post("/chat", response_model=ChatReply)
+def chat(data: ChatRequest, db: DB):
+    business = db.get(Business, data.business_id)
+    if business is None:
+        raise HTTPException(404, "Business not found")
+
+    conversation_id = str(data.conversation_id or uuid4())
+
+    # 1. Load the last 20 messages of this conversation
+    query = (
+        select(Message)
+        .where(Message.conversation_id == conversation_id, Message.business_id == business.id)
+        .order_by(Message.id.desc())
+        .limit(20)
+    )
+    past = reversed(db.scalars(query).all())
+    history = [{"role": m.role, "content": m.content} for m in past]
+    history.append({"role": "user", "content": data.message})
+
+    # 2. Ask the AI
+    try:
+        reply = get_reply(business, history)
+    except OpenAIError:
+        logging.exception("AI call failed")
+        raise HTTPException(502, "The assistant is unavailable. Please try again.")
+
+    # 3. Save both messages
+    for role, content in [("user", data.message), ("assistant", reply)]:
+        db.add(Message(business_id=business.id, conversation_id=conversation_id, role=role, content=content))
+    db.commit()
+    return ChatReply(conversation_id=conversation_id, reply=reply)

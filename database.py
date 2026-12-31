@@ -1,10 +1,9 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-engine = create_engine(
-    "sqlite:///./receptionist.db",
-    connect_args={"check_same_thread": False},
-)
+from config import get_settings
+
+engine = create_engine(get_settings().database_url, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine)
 
 

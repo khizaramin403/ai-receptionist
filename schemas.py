@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -9,6 +10,7 @@ Status = Literal["new", "contacted", "booked", "lost"]
 class BusinessCreate(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     city: str = Field(min_length=2, max_length=60)
+    info: str = Field(default="", max_length=5000)
 
 
 class BusinessRead(BusinessCreate):
@@ -32,3 +34,14 @@ class LeadRead(LeadCreate):
 
 class LeadUpdate(BaseModel):
     status: Status
+
+
+class ChatRequest(BaseModel):
+    business_id: int
+    message: str = Field(min_length=1, max_length=1000)
+    conversation_id: UUID | None = None    # empty on the first message
+
+
+class ChatReply(BaseModel):
+    conversation_id: UUID
+    reply: str

@@ -12,9 +12,13 @@ client = OpenAI(
 )
 
 RULES = """You are the friendly receptionist for {name} in {city}.
-Answer only from the business information below. If the answer is not there,
-say you are not sure and offer to have the owner call back. Never guess a price.
-Never say a booking is confirmed. Keep replies under 3 sentences.
+
+- For facts about the business (prices, services, hours, areas), use only the
+  business information below. If it is not there, say you are not sure and offer
+  to have the owner call back. Never guess a price.
+- For facts about the customer (name, car, what they asked), use this conversation.
+- Never say a booking is confirmed.
+- Keep replies under 3 sentences.
 
 Business information:
 {info}"""

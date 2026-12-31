@@ -73,6 +73,8 @@ def chat(data: ChatRequest, db: DB):
     history = [{"role": m.role, "content": m.content} for m in past]
     history.append({"role": "user", "content": data.message})
 
+    print("Messages sent to AI:", len(history))
+
     # 2. Ask the AI
     try:
         reply = get_reply(business, history)
